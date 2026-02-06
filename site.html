@@ -1,0 +1,1080 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { 
+  Minus, 
+  Plus, 
+  LayoutDashboard, 
+  FolderKanban, 
+  User, 
+  Bell, 
+  Moon, 
+  Sun, 
+  X, 
+  ChevronDown, 
+  MoreHorizontal, 
+  Calendar as CalendarIcon, 
+  Check, 
+  CheckSquare, 
+  MessageSquare, 
+  PlusCircle,
+  Trash2,
+  Clock,
+  List as ListIcon,
+  Columns,
+  GanttChartSquare,
+  Send,
+  Filter,
+  Search,
+  Folder,
+  Mail,
+  MapPin,
+  Briefcase,
+  Github,
+  Linkedin,
+  Twitter,
+  Users,
+  Activity,
+  Zap,
+  Target,
+  Link as LinkIcon,
+  Layers
+} from 'lucide-react';
+
+// --- Utilitários ---
+const generateId = () => Math.random().toString(36).substr(2, 9);
+
+const COLORS = {
+  yellow: { bg: '#fef08a', dot: 'bg-yellow-400', text: 'text-yellow-400', name: 'Amarelo' },
+  blue: { bg: '#bfdbfe', dot: 'bg-blue-400', text: 'text-blue-400', name: 'Azul' },
+  green: { bg: '#bbf7d0', dot: 'bg-green-400', text: 'text-green-400', name: 'Verde' },
+  pink: { bg: '#fbcfe8', dot: 'bg-pink-400', text: 'text-pink-400', name: 'Rosa' },
+  red: { bg: '#fecaca', dot: 'bg-red-400', text: 'text-red-400', name: 'Vermelho' },
+  purple: { bg: '#e9d5ff', dot: 'bg-purple-400', text: 'text-purple-400', name: 'Roxo' },
+  gray: { bg: '#e5e7eb', dot: 'bg-gray-400', text: 'text-gray-400', name: 'Cinza' },
+};
+
+// --- CSS Injetado ---
+const STYLES = `
+@import url('https://fonts.googleapis.com/css?family=Reenie+Beanie');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* --- Animação do Pin --- */
+@keyframes wiggle {
+  0% { transform: rotate(9deg); }
+  25% { transform: rotate(0deg); }
+  50% { transform: rotate(18deg); }
+  75% { transform: rotate(4deg); }
+  100% { transform: rotate(9deg); }
+}
+
+/* --- Slide Animations --- */
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideInLeft {
+  from { transform: translateX(-20px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideInUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.slide-in-panel { animation: slideInRight 0.4s cubic-bezier(0.25, 0.8, 0.25, 1) forwards; }
+.fade-in-up { animation: fadeIn 0.5s ease-out forwards; }
+.slide-in-up { animation: slideInUp 0.4s ease-out forwards; }
+
+/* --- Post-it Visual --- */
+.pushpin { margin: 0 auto -15px auto; position: relative; width: 20px; height: 35px; z-index: 1; transition: transform 0.3s ease; }
+.pushpin.tilted { transform: rotate(9deg); }
+.pinhead { background: darkred; width: 75%; height: 20%; border-radius: 100%; position: relative; left: 12.5%; top: 0; }
+.pinhead:after { content: ''; width: 100%; height: 100%; border-radius: 50%; background: red; position: absolute; top: -30%; left: 0; }
+.pinbase { background: darkred; width: 100%; height: 25%; border-radius: 100%; position: relative; left: 0; top: 30%; }
+.pinbase:after { content: ''; width: 100%; height: 100%; border-radius: 50%; background: red; position: absolute; top: -30%; left: 0; }
+.pinshaft { background: darkred; height: 30%; width: 50%; position: relative; border-radius: 0; top: -30%; left: 25%; }
+.pinshaft:after { content: ''; width: 100%; height: 50%; border-radius: 50%; background: darkred; position: absolute; top: 75%; }
+.pinpoint { display: block; background: #999; height: 70%; width: 14%; position: absolute; border-radius: 0 0 20% 20%; z-index: -50; bottom: 0; left: 43%; }
+
+.stickynote { width: 100%; height: 100%; transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); }
+.stickynote.tilted { transform: rotate(-2deg); }
+.note { font-family: 'Reenie Beanie', cursive; color: #1e1e1e; position: relative; width: 100%; height: 100%; margin: 0 auto; padding: 25px 20px 10px 20px; font-size: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); background-color: transparent; border: none; display: flex; flex-direction: column; }
+
+.task-wrapper:hover .pushpin.tilted { animation: wiggle 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+.task-wrapper:hover .stickynote.tilted { transform: rotate(0deg) scale(1.02) translateY(-5px); z-index: 50; filter: drop-shadow(0 15px 15px rgba(0,0,0,0.15)); }
+
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+
+.dashed-placeholder { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='24' ry='24' stroke='%236B7280' stroke-width='2' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e"); background-color: rgba(255, 255, 255, 0.02); border-radius: 24px; transition: all 0.2s ease; z-index: 5; }
+`;
+
+// --- COMPONENTES DE DASHBOARD (NOVOS) ---
+
+const ProjectNode = ({ node, onMouseDown }) => (
+  <div
+    onMouseDown={(e) => { e.stopPropagation(); onMouseDown(e, node); }}
+    style={{ transform: `translate(${node.x}px, ${node.y}px)`, zIndex: 30 }}
+    className="absolute w-32 h-32 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 shadow-[0_0_40px_rgba(37,99,235,0.4)] flex flex-col items-center justify-center cursor-move border-4 border-[#18181B] group"
+  >
+    <div className="flex flex-col items-center transition-transform duration-200 group-hover:scale-110">
+        <FolderKanban size={32} className="text-white mb-1" />
+        <span className="text-white font-bold text-center text-xs px-2 leading-tight select-none">{node.title}</span>
+    </div>
+    <div className="absolute -bottom-2 bg-blue-500 text-[10px] font-bold px-2 py-0.5 rounded-full text-white border border-[#18181B]">PROJECT</div>
+  </div>
+);
+
+const TeamNode = ({ node, onMouseDown }) => (
+  <div
+    onMouseDown={(e) => { e.stopPropagation(); onMouseDown(e, node); }}
+    style={{ transform: `translate(${node.x}px, ${node.y}px)`, zIndex: 20 }}
+    className="absolute w-24 h-24 rounded-full bg-[#27272A] border-2 border-gray-600 shadow-xl flex flex-col items-center justify-center cursor-move group hover:border-blue-400 transition-colors"
+  >
+    <Users size={20} className="text-gray-400 group-hover:text-blue-400 mb-1" />
+    <span className="text-gray-200 font-bold text-xs text-center select-none">{node.title}</span>
+  </div>
+);
+
+const TeamBoardNode = ({ node, onMouseDown, columns, tasks, onTaskClick }) => {
+  const sortedColumns = [...columns].sort((a, b) => a.x - b.x);
+
+  return (
+    <div
+      onMouseDown={(e) => { e.stopPropagation(); onMouseDown(e, node); }}
+      style={{ transform: `translate(${node.x}px, ${node.y}px)`, width: 340, zIndex: 10 }}
+      className="absolute bg-[#18181B] border border-[#333] rounded-xl shadow-2xl flex flex-col cursor-move overflow-hidden group hover:border-gray-500 transition-colors"
+    >
+      <div className="bg-[#202023] p-3 border-b border-[#333] flex justify-between items-center">
+          <div className="flex items-center gap-2">
+              <Layers size={14} className="text-gray-500" />
+              <span className="text-sm font-bold text-gray-200 select-none">{node.title} Board</span>
+          </div>
+          <div className="flex gap-1">
+              <div className="w-2 h-2 rounded-full bg-red-500/50" />
+              <div className="w-2 h-2 rounded-full bg-yellow-500/50" />
+              <div className="w-2 h-2 rounded-full bg-green-500/50" />
+          </div>
+      </div>
+
+      <div className="p-3 grid grid-cols-2 gap-2">
+          {sortedColumns.map(col => {
+              const colTasks = tasks.filter(t => 
+                  t.x > col.x && 
+                  t.x < col.x + col.width && 
+                  (node.team === 'Todos' || t.tags.includes(node.team))
+              );
+
+              return (
+                  <div key={col.id} className="bg-[#0F0F11] rounded-lg p-2 border border-[#27272A] flex flex-col gap-1.5 min-h-[70px]">
+                      <div className="flex items-center gap-1 mb-1 pb-1 border-b border-[#27272A]">
+                          <div className={`w-1.5 h-1.5 rounded-full ${COLORS[col.colorKey || 'gray'].dot}`} />
+                          <span className="text-[9px] font-bold text-gray-400 uppercase truncate flex-1 select-none">{col.title}</span>
+                          <span className="ml-auto text-[9px] text-gray-600">{colTasks.length}</span>
+                      </div>
+                      <div className="space-y-1">
+                          {colTasks.slice(0, 3).map(task => (
+                              <div 
+                                  key={task.id} 
+                                  onClick={(e) => { e.stopPropagation(); onTaskClick(task); }} 
+                                  className="bg-[#202023] p-1.5 rounded text-[9px] text-gray-300 truncate border-l-2 border-transparent hover:border-blue-500 transition-colors cursor-pointer select-none hover:bg-[#2A2A2E]"
+                                  title={task.content}
+                              >
+                                  {task.content}
+                              </div>
+                          ))}
+                          {colTasks.length > 3 && (
+                              <div className="text-[8px] text-gray-600 text-center italic select-none">+ {colTasks.length - 3} mais</div>
+                          )}
+                          {colTasks.length === 0 && (
+                              <div className="text-[8px] text-gray-700 text-center py-2 italic opacity-50 select-none">Vazio</div>
+                          )}
+                      </div>
+                  </div>
+              )
+          })}
+      </div>
+    </div>
+  );
+};
+
+const DashboardConnection = ({ from, to }) => {
+  if (!from || !to) return null;
+
+  const getCenter = (node) => {
+      if (node.type === 'project') return { x: node.x + 64, y: node.y + 64 };
+      if (node.type === 'team') return { x: node.x + 48, y: node.y + 48 };
+      if (node.type === 'teamBoard') return { x: node.x + 170, y: node.y }; 
+      return { x: node.x, y: node.y };
+  };
+
+  const p1 = getCenter(from);
+  let p2 = getCenter(to);
+
+  const dx = Math.abs(p2.x - p1.x);
+  const dy = Math.abs(p2.y - p1.y);
+  const curvature = Math.min(dy * 0.8, 150); 
+
+  const path = `M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + curvature}, ${p2.x} ${p2.y - curvature}, ${p2.x} ${p2.y}`;
+
+  return (
+    <svg className="absolute top-0 left-0 w-full h-full pointer-events-none overflow-visible" style={{ zIndex: 0 }}>
+        <path 
+            d={path} 
+            fill="none" 
+            stroke="#4B5563" 
+            strokeWidth="2" 
+            strokeDasharray="4,4"
+            className="opacity-40"
+        />
+        <circle cx={p1.x} cy={p1.y} r="2" fill="#3B82F6" />
+        <circle cx={p2.x} cy={p2.y} r="2" fill="#3B82F6" />
+    </svg>
+  );
+};
+
+// --- COMPONENTES DE PERFIL (AGORA POPUP) ---
+
+const MembersPopup = ({ onClose }) => {
+  const users = [
+    { id: 1, name: 'Alice Freeman', role: 'Product Designer', status: 'online', tasks: 12, projects: 4, skills: ['UI/UX', 'Figma'], gradient: 'from-pink-500 to-purple-600', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Alice' },
+    { id: 2, name: 'John Smith', role: 'Frontend Developer', status: 'offline', tasks: 8, projects: 3, skills: ['React', 'TS'], gradient: 'from-blue-500 to-cyan-500', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=John' },
+    { id: 3, name: 'Sarah Connor', role: 'Project Manager', status: 'online', tasks: 24, projects: 8, skills: ['Agile', 'Scrum'], gradient: 'from-green-500 to-emerald-600', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah' },
+    { id: 4, name: 'Mike Ross', role: 'Backend Engineer', status: 'online', tasks: 15, projects: 5, skills: ['Node', 'AWS'], gradient: 'from-orange-500 to-red-600', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Mike' },
+  ];
+
+  return (
+    <div className="absolute right-6 top-20 bottom-6 w-96 bg-[#18181B] border border-[#333] rounded-3xl shadow-2xl overflow-hidden z-[70] slide-in-panel flex flex-col">
+        <div className="p-5 border-b border-[#27272A] bg-[#202023] flex justify-between items-center">
+            <div>
+                <h3 className="text-lg font-bold text-white">Membros</h3>
+                <p className="text-xs text-gray-500">Time do Projeto</p>
+            </div>
+            <button onClick={onClose} className="p-1 rounded-full hover:bg-[#333] text-gray-400 transition-colors"><X size={20}/></button>
+        </div>
+        
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
+            {users.map(user => (
+                <div key={user.id} className="bg-[#1F1F22] border border-[#27272A] rounded-2xl p-4 flex flex-col relative overflow-hidden group hover:border-blue-500/30 transition-all">
+                     <div className={`absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r ${user.gradient}`} />
+                     <div className="flex items-center gap-4 mb-3 pt-2">
+                        <div className="relative">
+                            <div className="w-12 h-12 rounded-full p-0.5 bg-[#27272A]"><img src={user.avatar} className="w-full h-full rounded-full"/></div>
+                            <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#1F1F22] ${user.status === 'online' ? 'bg-green-500' : 'bg-gray-500'}`} />
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-gray-200">{user.name}</h4>
+                            <span className="text-xs text-gray-500">{user.role}</span>
+                        </div>
+                     </div>
+                     <div className="flex justify-between items-center text-xs text-gray-400 border-t border-[#27272A] pt-3">
+                         <div className="flex gap-2">
+                             {user.skills.map(skill => <span key={skill} className="bg-[#27272A] px-1.5 py-0.5 rounded border border-[#333]">{skill}</span>)}
+                         </div>
+                         <div className="flex gap-2">
+                             <button className="hover:text-white"><Mail size={14}/></button>
+                             <button className="hover:text-blue-400"><Linkedin size={14}/></button>
+                         </div>
+                     </div>
+                </div>
+            ))}
+        </div>
+        
+        <div className="p-4 border-t border-[#27272A] bg-[#202023]">
+             <button className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2">
+                 <Plus size={16}/> Convidar Novo Membro
+             </button>
+        </div>
+    </div>
+  );
+};
+
+// --- VIEWS COMPONENTS ---
+
+const ListView = ({ elements, onTaskClick, filterTeam }) => {
+  const columns = elements.filter(e => e.type === 'column').sort((a,b) => a.x - b.x);
+  const tasks = elements.filter(e => e.type === 'note' && (filterTeam === 'Todos' || e.tags.includes(filterTeam)));
+
+  return (
+    <div className="w-full h-full overflow-y-auto custom-scrollbar p-8 fade-in-up pb-24">
+      <div className="max-w-6xl mx-auto space-y-8">
+        {columns.map(col => {
+          const colTasks = tasks.filter(t => t.x > col.x && t.x < col.x + col.width);
+          if(colTasks.length === 0) return null;
+
+          return (
+            <div key={col.id} className="bg-[#18181B] border border-[#27272A] rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-6 py-3 border-b border-[#27272A] bg-[#202023] flex items-center gap-3">
+                <div className={`w-3 h-3 rounded-full ${COLORS[col.colorKey || 'gray'].dot}`} />
+                <h3 className="font-bold text-gray-200">{col.title}</h3>
+                <span className="text-xs text-gray-500 font-mono">({colTasks.length})</span>
+              </div>
+              <div>
+                {colTasks.map((task, i) => (
+                  <div 
+                    key={task.id} 
+                    onClick={() => onTaskClick(task)}
+                    className="group flex items-center justify-between px-6 py-4 border-b border-[#27272A] last:border-0 hover:bg-[#27272A] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-4 flex-1">
+                      <div className={`w-1.5 h-8 rounded-full ${COLORS[task.color].dot}`} />
+                      <div>
+                        <h4 className="text-gray-200 font-medium text-sm group-hover:text-blue-400 transition-colors">{task.content || 'Sem título'}</h4>
+                        <div className="flex gap-2 mt-1">
+                          {task.tags?.map(tag => <span key={tag} className="text-[10px] bg-[#333] px-1.5 rounded text-gray-400">{tag}</span>)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-8 text-sm text-gray-500">
+                      {task.dueDate && <div className="flex items-center gap-1.5"><Clock size={14} /><span>{new Date(task.dueDate).toLocaleDateString()}</span></div>}
+                      <div className="flex items-center gap-1.5"><MessageSquare size={14} /><span>{task.comments?.length || 0}</span></div>
+                      <div className="flex -space-x-2"><div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-[10px] text-white border border-[#18181B]">JD</div></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const TimelineView = ({ elements, onTaskClick, filterTeam }) => {
+  const tasks = elements.filter(e => e.type === 'note' && (filterTeam === 'Todos' || e.tags.includes(filterTeam)));
+  const today = new Date();
+  const days = Array.from({length: 14}, (_, i) => { const d = new Date(today); d.setDate(today.getDate() + i); return d; });
+
+  return (
+    <div className="w-full h-full overflow-hidden flex flex-col fade-in-up pb-16">
+      <div className="flex border-b border-[#27272A] bg-[#18181B]">
+        <div className="w-64 p-4 border-r border-[#27272A] font-bold text-gray-400 text-xs uppercase tracking-wider shrink-0">Tarefa</div>
+        <div className="flex-1 flex overflow-x-auto custom-scrollbar">
+          {days.map((day, i) => (
+            <div key={i} className="min-w-[100px] p-3 border-r border-[#27272A] text-center">
+              <div className="text-[10px] text-gray-500 uppercase">{day.toLocaleDateString('pt-BR', {weekday: 'short'})}</div>
+              <div className="text-sm font-bold text-gray-300">{day.getDate()}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#0F0F11]">
+        {tasks.map(task => {
+          const randomDuration = Math.floor(Math.random() * 4) + 1;
+          const randomStart = Math.floor(Math.random() * 8);
+          return (
+            <div key={task.id} className="flex border-b border-[#27272A] hover:bg-[#18181B] transition-colors group">
+              <div className="w-64 p-4 border-r border-[#27272A] text-sm text-gray-300 truncate cursor-pointer shrink-0 hover:text-blue-400" onClick={() => onTaskClick(task)}>{task.content || 'Sem título'}</div>
+              <div className="flex-1 relative h-12">
+                {days.map((_, i) => <div key={i} className="absolute top-0 bottom-0 border-r border-[#27272A]/50" style={{left: `${i * 100}px`, width: '100px'}} />)}
+                <div onClick={() => onTaskClick(task)} className={`absolute top-2.5 h-7 rounded-md ${COLORS[task.color].bg.replace('#', 'bg-[#')} border border-white/20 shadow-sm cursor-pointer hover:brightness-110 transition-all flex items-center px-2`} style={{ left: `${randomStart * 100 + 10}px`, width: `${randomDuration * 100 - 20}px`, backgroundColor: COLORS[task.color].bg }}><span className="text-xs font-bold text-black/70 truncate w-full font-sans">{task.content}</span></div></div></div>); })}</div></div>); };
+const CalendarView = ({ elements, onTaskClick, filterTeam }) => { const tasks = elements.filter(e => e.type === 'note' && (filterTeam === 'Todos' || e.tags.includes(filterTeam))); const today = new Date(); const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate(); const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).getDay(); const days = Array.from({length: daysInMonth}, (_, i) => i + 1); const blanks = Array.from({length: firstDay}, (_, i) => i); return (<div className="w-full h-full p-8 overflow-y-auto custom-scrollbar fade-in-up pb-24"><div className="max-w-6xl mx-auto"><div className="mb-6 flex items-center justify-between"><h2 className="text-2xl font-bold text-white capitalize">{today.toLocaleDateString('pt-BR', {month: 'long', year: 'numeric'})}</h2><div className="flex gap-2"><button className="p-2 bg-[#27272A] rounded-lg text-gray-400 hover:text-white"><ChevronDown className="rotate-90" /></button><button className="p-2 bg-[#27272A] rounded-lg text-gray-400 hover:text-white"><ChevronDown className="-rotate-90" /></button></div></div><div className="grid grid-cols-7 gap-px bg-[#27272A] border border-[#27272A] rounded-2xl overflow-hidden shadow-2xl">{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => <div key={d} className="bg-[#18181B] p-3 text-center text-xs font-bold text-gray-500 uppercase tracking-widest">{d}</div>)}{blanks.map(b => <div key={`blank-${b}`} className="bg-[#0F0F11] min-h-[140px]" />)}{days.map(day => { const dayTasks = tasks.filter(t => { const d = new Date(t.dueDate); return d.getDate() === day || (parseInt(t.id.substr(2), 36) % 30) + 1 === day; }); return (<div key={day} className="bg-[#0F0F11] p-2 min-h-[140px] hover:bg-[#18181B] transition-colors group border-t border-[#27272A]"><span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full mb-2 ${day === today.getDate() ? 'bg-blue-600 text-white' : 'text-gray-400'}`}>{day}</span><div className="space-y-1">{dayTasks.map(task => (<div key={task.id} onClick={() => onTaskClick(task)} className={`px-2 py-1.5 rounded-md text-[10px] font-bold text-black/80 truncate cursor-pointer shadow-sm hover:scale-105 transition-transform`} style={{ backgroundColor: COLORS[task.color].bg }}>{task.content || 'Nova tarefa'}</div>))}</div><button className="w-full mt-2 py-1 rounded text-gray-600 text-xs hover:bg-[#27272A] hover:text-blue-400 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center gap-1"><Plus size={12}/> Adicionar</button></div>); })}</div></div></div>); };
+
+// --- Componentes Originais ---
+
+const StatsWidget = ({ elements }) => {
+  const tasks = elements.filter(e => e.type === 'note');
+  const total = tasks.length;
+  const statsConfig = [
+    { key: 'Backlog', label: 'BACKLOG', colorClass: 'text-yellow-400' },
+    { key: 'Em Progresso', label: 'EM PROGRESSO', colorClass: 'text-blue-400' },
+    { key: 'Revisão', label: 'REVISÃO', colorClass: 'text-purple-400' },
+    { key: 'Concluído', label: 'CONCLUÍDO', colorClass: 'text-green-400' },
+  ];
+  const getCount = (title) => {
+    const col = elements.find(e => e.type === 'column' && e.title.toLowerCase().includes(title.toLowerCase()));
+    if (!col) return 0;
+    return tasks.filter(t => t.x > col.x && t.x < col.x + col.width).length;
+  };
+  return (
+    <div className="flex items-center gap-8 fade-in-up">
+      <div className="flex flex-col items-center"><span className="text-3xl font-extrabold text-white">{total}</span><span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">TOTAL</span></div>
+      {statsConfig.map((stat, i) => (<div key={i} className="flex flex-col items-center"><span className={`text-3xl font-extrabold ${stat.colorClass}`}>{getCount(stat.key)}</span><span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">{stat.label}</span></div>))}
+    </div>
+  );
+}
+
+const ViewTabs = ({ viewMode, setViewMode }) => {
+  const views = [
+    { id: 'board', label: 'Quadro', icon: Columns },
+    { id: 'list', label: 'Lista', icon: ListIcon },
+    { id: 'timeline', label: 'Timeline', icon: GanttChartSquare },
+    { id: 'calendar', label: 'Calendário', icon: CalendarIcon },
+  ];
+  return (
+    <div className="bg-[#1F1F22] p-1 rounded-xl border border-[#333] flex items-center shadow-lg fade-in-up">
+      {views.map(view => {
+        const Icon = view.icon;
+        const isActive = viewMode === view.id;
+        return (
+          <button key={view.id} onClick={() => setViewMode(view.id)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${isActive ? 'bg-[#333] text-white shadow-md' : 'text-gray-500 hover:text-gray-300 hover:bg-[#2A2A2E]'}`}>
+            <Icon size={14} />{view.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+const ColumnItem = ({ element, taskCount, onAddClick, onMouseDownHeader, isDragging }) => {
+  return (
+    <div
+      style={{ width: element.width, height: element.height, transform: `translate(${element.x}px, ${element.y}px)`, zIndex: isDragging ? 50 : 0 }}
+      className={`absolute top-0 left-0 flex flex-col rounded-[24px] overflow-hidden select-none bg-[#121212] border border-[#2a2a2a] shadow-2xl ${isDragging ? 'shadow-[0_20px_50px_rgba(0,0,0,0.5)] scale-105' : ''}`}
+    >
+      <div onMouseDown={(e) => { e.stopPropagation(); if(onMouseDownHeader) onMouseDownHeader(e, element); }} className="bg-[#1e1e1e] p-5 flex items-center justify-between border-b border-[#2a2a2a] cursor-grab active:cursor-grabbing group relative">
+        <div className="flex items-center gap-3">
+          <div className="p-1 rounded bg-[#2a2a2a] group-hover:bg-[#333] transition-colors"><MoreHorizontal size={16} className="text-gray-500" /></div>
+          <div className={`w-3 h-3 rounded-full ${COLORS[element.colorKey || 'gray'].dot} shadow-[0_0_8px_rgba(0,0,0,0.5)]`} />
+          <span className="text-gray-100 font-bold text-lg tracking-tight font-sans">{element.title}</span>
+          <span className="bg-[#2a2a2a] text-gray-500 text-[11px] font-mono px-2 py-0.5 rounded-full border border-[#333] min-w-[24px] text-center">{taskCount}</span>
+        </div>
+        <button onClick={(e) => { e.stopPropagation(); onAddClick(element.id); }} className="text-gray-500 hover:text-white hover:bg-[#333] p-1.5 rounded-lg transition-all"><Plus size={18} /></button>
+      </div>
+      <div className="flex-1 w-full h-full relative"><div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '16px 16px' }} /></div>
+    </div>
+  );
+};
+
+const TaskItem = ({ element, onClick, onMouseDown, isChildOfDragging }) => {
+  const completedChecklist = element.checklist ? element.checklist.filter(i => i.done).length : 0;
+  const totalChecklist = element.checklist ? element.checklist.length : 0;
+  const noteColor = COLORS[element.color]?.bg || COLORS.yellow.bg;
+  const commentsCount = element.comments ? element.comments.length : 0;
+
+  return (
+    <div
+      onMouseDown={(e) => { e.stopPropagation(); onMouseDown(e, element); }}
+      onClick={(e) => { e.stopPropagation(); onClick(element); }}
+      style={{ 
+          width: element.width, 
+          height: element.height, 
+          transform: `translate(${element.x}px, ${element.y}px)`, 
+          zIndex: isChildOfDragging ? 51 : 10 // IMPORTANTE: Maior que coluna se filho
+      }}
+      className="absolute top-0 left-0 cursor-grab active:cursor-grabbing task-wrapper group"
+    >
+      <div className="stickynote tilted">
+        <div className="pushpin tilted"><div className="pinhead"/><div className="pinbase"/><div className="pinshaft"/><div className="pinpoint"/></div>
+        <div className="note" style={{ backgroundColor: noteColor }}>
+            <div className="flex flex-wrap gap-1 mb-2 px-1 relative z-10">{element.tags && element.tags.map((tag, i) => (<span key={i} className="bg-black/10 text-black/70 px-2 py-0.5 rounded-full text-[10px] font-sans font-bold uppercase tracking-wide">{tag}</span>))}</div>
+            <p className="leading-none break-words text-gray-900 font-medium mb-3 px-1" style={{ fontSize: '24px' }}>{element.content || "Nova tarefa..."}</p>
+            {element.checklist && element.checklist.length > 0 && (<div className="flex flex-col gap-1 mb-auto px-1">{element.checklist.slice(0, 3).map((item, i) => (<div key={i} className="flex items-center gap-1.5"><div className={`w-3 h-3 rounded-full border border-black/30 flex items-center justify-center ${item.done ? 'bg-black/20' : ''}`}>{item.done && <Check size={8} className="text-black/70"/>}</div><span className={`text-[14px] font-sans text-gray-700 truncate ${item.done ? 'line-through opacity-50' : ''}`}>{item.text}</span></div>))}</div>)}
+            <div className="mt-auto pt-3 border-t border-black/5 flex items-center justify-between px-1">
+                <div className="flex items-center gap-3">
+                    {totalChecklist > 0 && (<div className="flex items-center gap-1 text-gray-600" title="Checklist"><CheckSquare size={14} strokeWidth={2.5} /><span className="text-[12px] font-sans font-bold">{completedChecklist}/{totalChecklist}</span></div>)}
+                    {element.dueDate && (<div className={`flex items-center gap-1 ${new Date(element.dueDate) < new Date() ? 'text-red-600' : 'text-gray-600'}`}><Clock size={14} strokeWidth={2.5} /><span className="text-[12px] font-sans font-bold">{new Date(element.dueDate).getDate()}/{new Date(element.dueDate).getMonth()+1}</span></div>)}
+                    {commentsCount > 0 && (<div className="flex items-center gap-1 text-gray-600"><MessageSquare size={14} strokeWidth={2.5} /><span className="text-[12px] font-sans font-bold">{commentsCount}</span></div>)}
+                </div>
+                 <div className="w-6 h-6 rounded-full bg-white/50 border border-white/40 flex items-center justify-center shadow-sm"><img src={`https://api.dicebear.com/7.x/notionists/svg?seed=${element.id}`} alt="user" className="w-full h-full rounded-full p-0.5" /></div>
+            </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const TeamFilterBar = ({ selectedTeam, setSelectedTeam, teams }) => {
+  return (
+    <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 bg-[#1F1F22] border border-[#333] rounded-full px-2 py-2 flex items-center gap-1 shadow-2xl z-50 fade-in-up">
+      {teams.map(team => {
+        const isActive = selectedTeam === team;
+        return (
+          <button
+            key={team}
+            onClick={() => setSelectedTeam(team)}
+            className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${
+              isActive 
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' 
+                : 'text-gray-400 hover:text-white hover:bg-[#2A2A2E]'
+            }`}
+          >
+            {team === 'Todos' ? (
+                <div className="flex items-center gap-2">
+                    <Users size={14} /> Todos
+                </div>
+            ) : (
+                team
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+// --- Aplicação Principal ---
+
+export default function InfiniteBoard() {
+  const [elements, setElements] = useState([]);
+  const [dashNodes, setDashNodes] = useState([]); // Nodes for Dashboard Graph
+  
+  const [view, setView] = useState({ x: 0, y: 0, scale: 0.85 });
+  const [dashView, setDashView] = useState({ x: 0, y: 0, scale: 1 });
+  
+  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [activeNav, setActiveNav] = useState('dashboard');
+  const [viewMode, setViewMode] = useState('board');
+  const [selectedTeam, setSelectedTeam] = useState('Todos');
+  const [showProfile, setShowProfile] = useState(false);
+  const TEAMS = ['Todos', 'Design', 'Dev', 'UX', 'QA', 'PM'];
+
+  const dragRef = useRef({ startX: 0, startY: 0 });
+  const [dragState, setDragState] = useState({ 
+    isDragging: false, 
+    type: null, 
+    itemId: null, 
+    startX: 0, // Canvas Start Coords
+    startY: 0, 
+    initialElPos: { x: 0, y: 0 }, 
+    childSnapshot: [], // [{ id, startX, startY }]
+    ghost: null
+  });
+
+  const [projects, setProjects] = useState([
+    { id: 'proj_1', name: 'Design System 2.0', color: 'bg-pink-500' },
+    { id: 'proj_2', name: 'Website Redesign', color: 'bg-blue-500' },
+  ]);
+  const [currentProject, setCurrentProject] = useState(projects[0]);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [newComment, setNewComment] = useState('');
+  
+  const [showProjectMenu, setShowProjectMenu] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
+
+  const canvasRef = useRef(null);
+  const projectMenuRef = useRef(null);
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
+
+  // --- Initialize Project Data ---
+  useEffect(() => {
+    const startX = 100; const startY = 150; const colWidth = 360; const colHeight = 750; const gap = 50;
+    const taskWidth = 300; const padLeft = 30;
+
+    const cols = [
+      { title: 'Backlog', id: generateId(), x: startX, colorKey: 'yellow' },
+      { title: 'Em Progresso', id: generateId(), x: startX + colWidth + gap, colorKey: 'blue' },
+      { title: 'Revisão', id: generateId(), x: startX + (colWidth + gap) * 2, colorKey: 'purple' },
+      { title: 'Concluído', id: generateId(), x: startX + (colWidth + gap) * 3, colorKey: 'green' }
+    ];
+
+    let newElements = cols.map(c => ({
+        id: c.id, type: 'column', title: c.title, colorKey: c.colorKey, x: c.x, y: startY, width: colWidth, height: colHeight
+    }));
+
+    const createTask = (colIndex, content, tags, color) => {
+        const col = newElements[colIndex];
+        const tasksInCol = newElements.filter(e => e.type === 'note' && e.x > col.x && e.x < col.x + col.width).length;
+        return {
+            id: generateId(), type: 'note', content, 
+            color: color || 'yellow', 
+            x: col.x + padLeft, y: col.y + 100 + (tasksInCol * 280),
+            width: taskWidth, height: 260, tags, checklist: [], comments: [], dueDate: new Date().toISOString()
+        };
+    };
+
+    newElements.push(createTask(0, 'Definir tokens de cor', ['Design'], 'yellow'));
+    newElements.push(createTask(0, 'Pesquisa de concorrência', ['UX'], 'yellow'));
+    newElements.push(createTask(1, 'Configurar Storybook', ['Dev'], 'blue'));
+    newElements.push(createTask(2, 'Validação com Stakeholders', ['PM'], 'purple'));
+    newElements.push(createTask(3, 'Kickoff Meeting', ['Geral'], 'green'));
+
+    setElements(newElements);
+  }, [currentProject]);
+
+  // --- Generate Dashboard Graph ---
+  useEffect(() => {
+    const projectNode = { id: 'proj_node', type: 'project', title: currentProject.name, x: 600, y: 50 };
+    
+    const realTeams = TEAMS.filter(t => t !== 'Todos');
+    const teamNodes = realTeams.map((team, i) => ({
+        id: `team_${team}`,
+        type: 'team',
+        title: team,
+        x: 250 + (i * 180), 
+        y: 250
+    }));
+
+    const boardNodes = realTeams.map((team, i) => ({
+        id: `board_${team}`,
+        type: 'teamBoard',
+        title: team,
+        team: team, 
+        x: 200 + (i * 200), 
+        y: 450
+    }));
+
+    setDashNodes([projectNode, ...teamNodes, ...boardNodes]);
+  }, [currentProject]);
+
+  useEffect(() => {
+    const clickOutside = (e) => {
+      if (projectMenuRef.current && !projectMenuRef.current.contains(e.target)) setShowProjectMenu(false);
+      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false);
+      if (profileRef.current && !profileRef.current.contains(e.target) && showProfile) setShowProfile(false);
+    };
+    document.addEventListener("mousedown", clickOutside);
+    return () => document.removeEventListener("mousedown", clickOutside);
+  }, [showProfile]);
+
+  // --- Layout Helpers ---
+  const reorganizeLayout = (currentElements) => {
+    const columns = currentElements.filter(e => e.type === 'column').sort((a, b) => a.x - b.x);
+    const tasks = currentElements.filter(e => e.type === 'note');
+    const startX = 100; const colWidth = 360; const gap = 50; const padLeft = 30; const startY = 150;
+    
+    let updatedElements = [];
+
+    columns.forEach((col, index) => {
+        const newX = startX + (index * (colWidth + gap));
+        updatedElements.push({ ...col, x: newX });
+
+        const colTasks = tasks.filter(t => {
+            const taskCenter = t.x + t.width / 2;
+            const colCenter = col.x + col.width / 2;
+            return Math.abs(taskCenter - colCenter) < (colWidth / 2); 
+        });
+
+        colTasks.sort((a, b) => a.y - b.y);
+
+        colTasks.forEach((t, tIndex) => {
+            updatedElements.push({
+                ...t,
+                x: newX + padLeft,
+                y: startY + 100 + (tIndex * 270)
+            });
+        });
+    });
+    return updatedElements;
+  };
+
+  const getCanvasCoords = (e, currentView) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left - currentView.x) / currentView.scale,
+      y: (e.clientY - rect.top - currentView.y) / currentView.scale
+    };
+  };
+
+  // --- Interaction Handlers ---
+
+  const handleMouseDown = (e, item = null) => {
+    const isDashboard = activeNav === 'dashboard';
+    const currentView = isDashboard ? dashView : view;
+
+    if (e.button === 1 || e.button === 2 || (!item && !e.shiftKey)) { 
+         dragRef.current = { startX: e.clientX, startY: e.clientY };
+         setDragState({ isDragging: true, type: 'pan', itemId: null, initialElPos: { x: 0, y: 0 }, childIds: [] });
+         return;
+    }
+
+    if (item) {
+        e.preventDefault(); 
+        const coords = getCanvasCoords(e, currentView);
+        dragRef.current = { startX: coords.x, startY: coords.y };
+        
+        let childSnapshot = [];
+        if (!isDashboard && item.type === 'column') {
+            // Snapshot das posições iniciais das tarefas filhas para movimento absoluto
+            childSnapshot = elements
+                .filter(el => el.type === 'note' && el.x > item.x && el.x < item.x + item.width)
+                .map(el => ({ id: el.id, startX: el.x, startY: el.y }));
+        }
+
+        setDragState({
+            isDragging: true, 
+            type: isDashboard ? 'dashNode' : item.type, 
+            itemId: item.id,
+            startX: coords.x,
+            startY: coords.y,
+            initialElPos: { x: item.x, y: item.y }, 
+            childSnapshot: childSnapshot,
+            ghost: null,
+        });
+    }
+  };
+
+  const handleMouseMove = (e) => {
+    if (!dragState.isDragging) return;
+    const isDashboard = activeNav === 'dashboard';
+    
+    if (dragState.type === 'pan') {
+        const dx = e.clientX - dragRef.current.startX;
+        const dy = e.clientY - dragRef.current.startY;
+        dragRef.current = { startX: e.clientX, startY: e.clientY };
+        
+        if (isDashboard) {
+            setDashView(prev => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
+        } else {
+            setView(prev => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
+        }
+        return;
+    }
+
+    const currentView = isDashboard ? dashView : view;
+    const coords = getCanvasCoords(e, currentView);
+    const totalDx = coords.x - dragState.startX;
+    const totalDy = coords.y - dragState.startY;
+
+    if (isDashboard) {
+        setDashNodes(prev => prev.map(n => {
+            if (n.id === dragState.itemId) return { ...n, x: dragState.initialElPos.x + totalDx, y: dragState.initialElPos.y + totalDy };
+            return n;
+        }));
+    } else {
+        setElements(prev => prev.map(el => {
+            // Move Parent (Absolute)
+            if (el.id === dragState.itemId) {
+                // If dragging a column, enable full X/Y movement for drag visual
+                if (dragState.type === 'column') return { ...el, x: dragState.initialElPos.x + totalDx, y: dragState.initialElPos.y + totalDy }; 
+                return { ...el, x: dragState.initialElPos.x + totalDx, y: dragState.initialElPos.y + totalDy };
+            }
+            // Move Children (Absolute)
+            if (dragState.type === 'column') {
+                const child = dragState.childSnapshot.find(c => c.id === el.id);
+                if (child) {
+                    // Also allow children to move Y for visual consistency during drag
+                     return { ...el, x: child.startX + totalDx, y: child.startY + totalDy }; 
+                }
+            }
+            return el;
+        }));
+
+        if (dragState.type === 'column') {
+             // Calculate ghost position
+             const draggedEl = elements.find(el => el.id === dragState.itemId);
+             const columns = elements.filter(e => e.type === 'column').sort((a,b) => a.x - b.x);
+             const colWidth = 360; const gap = 50; const startX = 100;
+             // Calculate approximate index based on current X position
+             // Using initial position + delta is more stable
+             const currentX = dragState.initialElPos.x + totalDx;
+             
+             let targetIndex = Math.round((currentX - startX) / (colWidth + gap));
+             targetIndex = Math.max(0, Math.min(targetIndex, columns.length - 1));
+             
+             const ghostX = startX + (targetIndex * (colWidth + gap));
+             setDragState(prev => ({ ...prev, ghost: { x: ghostX, y: 150, width: colWidth, height: 750 } }));
+        }
+        else if (dragState.type === 'note') {
+            const draggedEl = elements.find(el => el.id === dragState.itemId);
+            const columns = elements.filter(e => e.type === 'column').sort((a,b) => a.x - b.x);
+            const itemCenter = { x: draggedEl.x + draggedEl.width/2, y: draggedEl.y + draggedEl.height/2 };
+            const targetCol = columns.find(col => itemCenter.x > col.x && itemCenter.x < col.x + col.width);
+
+            if (targetCol) {
+                const tasksInCol = elements.filter(t => t.type === 'note' && t.id !== draggedEl.id && t.x > targetCol.x && t.x < targetCol.x + targetCol.width).sort((a, b) => a.y - b.y);
+                let insertY = targetCol.y + 100;
+                for (let t of tasksInCol) {
+                    if (itemCenter.y > t.y + t.height/2) insertY = t.y + 270;
+                    else break; 
+                }
+                setDragState(prev => ({ ...prev, ghost: { x: targetCol.x + 30, y: insertY, width: draggedEl.width, height: draggedEl.height } }));
+            } else {
+                 setDragState(prev => ({ ...prev, ghost: null }));
+            }
+        }
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (activeNav === 'projects' && dragState.isDragging && dragState.type !== 'pan') {
+        const cleanElements = reorganizeLayout(elements);
+        setElements(cleanElements);
+    }
+    setDragState({ isDragging: false, type: null, itemId: null, startX: 0, startY: 0, ghost: null, childSnapshot: [] });
+  };
+
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const scaleAmount = -e.deltaY * 0.001;
+    if (activeNav === 'dashboard') {
+        const newScale = Math.min(Math.max(0.2, dashView.scale + scaleAmount), 3);
+        setDashView(prev => ({ ...prev, scale: newScale }));
+    } else {
+        const newScale = Math.min(Math.max(0.4, view.scale + scaleAmount), 3);
+        setView(prev => ({ ...prev, scale: newScale }));
+    }
+  };
+
+  // --- Kanban Actions ---
+  const handleAddTask = (colId) => {
+    const col = elements.find(e => e.id === colId);
+    if (!col) return;
+    const tasksInCol = elements.filter(e => e.type === 'note' && e.x > col.x && e.x < col.x + col.width).length;
+    
+    const newTask = {
+        id: generateId(), type: 'note', content: '', color: 'yellow', tags: [], checklist: [],
+        x: col.x + 30, y: col.y + 100 + (tasksInCol * 270), width: 300, height: 260, comments: [], dueDate: null
+    };
+    setElements(prev => [...prev, newTask]);
+    setSelectedTask(newTask);
+  };
+
+  const updateTask = (id, updates) => {
+    setElements(prev => prev.map(el => el.id === id ? { ...el, ...updates } : el));
+    if (selectedTask?.id === id) setSelectedTask(prev => ({ ...prev, ...updates }));
+  };
+
+  const addComment = () => {
+    if (!newComment.trim()) return;
+    const comment = { text: newComment, id: generateId(), date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+    const updatedComments = [...(selectedTask.comments || []), comment];
+    updateTask(selectedTask.id, { comments: updatedComments });
+    setNewComment('');
+  };
+
+  const handleCreateProject = () => {
+    if (!newProjectName.trim()) return;
+    const newProj = { id: generateId(), name: newProjectName, color: 'bg-purple-500' };
+    setProjects(prev => [...prev, newProj]);
+    setCurrentProject(newProj);
+    setNewProjectName('');
+    setShowNewProjectModal(false);
+    setShowProjectMenu(false);
+  };
+
+  const addNewColumn = () => {
+    const columns = elements.filter(e => e.type === 'column').sort((a, b) => a.x - b.x);
+    const lastCol = columns[columns.length - 1];
+    const newX = lastCol ? lastCol.x + lastCol.width + 50 : 100;
+    const colorsKeys = Object.keys(COLORS);
+    const randomColor = colorsKeys[Math.floor(Math.random() * colorsKeys.length)];
+
+    setElements(prev => [...prev, {
+        id: generateId(), type: 'column', title: 'Novo Quadro', 
+        colorKey: randomColor, 
+        x: newX, y: 150, width: 360, height: 750
+    }]);
+  };
+
+  const theme = { bg: '#0F0F11', sidebar: 'bg-[#18181B] border-[#27272A]', header: 'bg-[#18181B]/90 backdrop-blur-xl border-b border-[#27272A]' };
+
+  const getLastColumnRightX = () => {
+      const columns = elements.filter(e => e.type === 'column');
+      if (columns.length === 0) return 100;
+      const last = columns.sort((a, b) => a.x - b.x)[columns.length - 1];
+      return last.x + last.width + 50;
+  };
+
+  return (
+    <div className={`flex h-screen w-full overflow-hidden font-sans select-none relative bg-[#0F0F11] text-gray-200`}>
+      <style>{STYLES}</style>
+
+      {/* Header */}
+      <div className={`absolute top-0 left-0 w-full h-16 z-50 flex items-center justify-between px-6 ${theme.header}`}>
+        <div className="flex items-center gap-4 w-1/4">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center shadow-lg"><span className="text-white font-black text-xl">M</span></div>
+            <div className="flex items-center gap-2">
+                <Folder size={18} className="text-blue-500" />
+                <span className="font-bold text-gray-100 text-lg">{currentProject.name}</span>
+            </div>
+        </div>
+        <div className="flex-1 flex justify-center" ref={projectMenuRef}>
+            <div className="relative">
+                <button onClick={() => setShowProjectMenu(!showProjectMenu)} className="flex items-center gap-3 px-5 py-2.5 rounded-full border border-[#333] bg-[#1F1F22] hover:bg-[#27272A] transition-all w-64 justify-between">
+                    <div className="flex items-center gap-3"><FolderKanban className="text-blue-500" size={16}/><span className="font-medium text-sm text-gray-200">{currentProject.name}</span></div>
+                    <ChevronDown className="text-gray-500" size={16} />
+                </button>
+                {showProjectMenu && (
+                    <div className="absolute top-full mt-2 left-0 w-72 bg-[#1F1F22] border border-[#333] rounded-2xl shadow-2xl p-2 z-50 fade-in-up">
+                        <div className="max-h-48 overflow-y-auto custom-scrollbar">
+                            {projects.map(proj => (
+                                <button key={proj.id} onClick={() => { setCurrentProject(proj); setShowProjectMenu(false); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-[#2A2A2E] text-sm text-gray-200">
+                                    <Folder size={14} className={`${proj.color.replace('bg-', 'text-')}`} />
+                                    {proj.name}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="h-px bg-[#333] my-2" />
+                        <button onClick={() => setShowNewProjectModal(true)} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-[#27272A] text-blue-400 font-medium text-sm">
+                            <PlusCircle size={16} /> Adicionar mais
+                        </button>
+                    </div>
+                )}
+            </div>
+        </div>
+        <div className="w-1/4 flex justify-end">
+            {activeNav === 'dashboard' ? <StatsWidget elements={elements} /> : activeNav === 'projects' ? <ViewTabs viewMode={viewMode} setViewMode={setViewMode} /> : null}
+        </div>
+      </div>
+
+      {/* Sidebar */}
+      <div className={`absolute left-4 top-1/2 transform -translate-y-1/2 w-[72px] bg-[#18181B] rounded-[36px] flex flex-col items-center py-6 gap-6 z-40 border border-[#27272A] shadow-2xl`}>
+                    <div className="w-10 h-10 rounded-full bg-[#27272A] flex items-center justify-center mb-2"><div className="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(234,0,50,0.8)]" /></div>
+         <div className="flex flex-col gap-4 w-full items-center">
+            <button onClick={() => setActiveNav('dashboard')} className={`p-3.5 rounded-2xl transition-all duration-300 ${activeNav === 'dashboard' ? 'bg-blue-500 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300 hover:bg-[#27272A]'}`}><LayoutDashboard size={24} /></button>
+            <button onClick={() => setActiveNav('projects')} className={`p-3.5 rounded-2xl transition-all duration-300 ${activeNav === 'projects' ? 'bg-blue-500 text-white' : 'text-gray-500 hover:text-gray-300 hover:bg-[#27272A]'}`}><FolderKanban size={24} /></button>
+            <button onClick={() => setShowProfile(!showProfile)} className={`p-3.5 rounded-2xl transition-all duration-300 ${showProfile ? 'bg-blue-500 text-white' : 'text-gray-500 hover:text-gray-300 hover:bg-[#27272A]'}`}><User size={24} /></button>
+         </div>
+         <div className="flex-1" />
+         <div className="flex flex-col gap-4 w-full items-center mb-2">
+            <div className="relative" ref={notifRef}>
+                <button onClick={() => setShowNotifications(!showNotifications)} className={`p-3.5 rounded-2xl transition-all duration-300 ${showNotifications ? 'text-gray-200 bg-[#27272A]' : 'text-gray-500 hover:text-gray-300 hover:bg-[#27272A]'} relative`}>
+                    <Bell size={24} /><span className="absolute top-3.5 right-3.5 w-2 h-2 bg-red-500 rounded-full border-2 border-[#18181B]" />
+                </button>
+                {showNotifications && (
+                    <div className="absolute left-full top-auto bottom-0 ml-4 w-80 bg-[#1F1F22] border border-[#333] rounded-2xl shadow-2xl overflow-hidden z-[60] slide-in-panel">
+                         <div className="p-4 border-b border-[#333] flex justify-between items-center"><span className="font-bold text-sm">Notificações</span><span className="text-[10px] bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded-full">3 novas</span></div>
+                         <div className="max-h-64 overflow-y-auto custom-scrollbar p-2">
+                            {[1,2,3].map(i => (<div key={i} className="p-3 hover:bg-[#2A2A2E] rounded-xl cursor-pointer flex gap-3"><div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400"><User size={14}/></div><div><p className="text-xs text-gray-300"><span className="font-bold text-white">Ana</span> comentou na tarefa <span className="text-blue-400">#DESIGN-12</span></p><span className="text-[10px] text-gray-500">Há 5 min</span></div></div>))}
+                         </div>
+                    </div>
+                )}
+            </div>
+            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-3.5 rounded-2xl text-gray-500 hover:text-gray-300 hover:bg-[#27272A] transition-all">{isDarkMode ? <Moon size={24} /> : <Sun size={24} />}</button>
+         </div>
+      </div>
+
+      {/* --- View Content --- */}
+      
+      {activeNav === 'dashboard' ? (
+        // --- DASHBOARD INFINITE CANVAS ---
+        <div 
+            ref={canvasRef}
+            className="w-full h-full overflow-hidden"
+            onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+            onWheel={handleWheel}
+            style={{ cursor: dragState.isDragging ? (dragState.type === 'pan' ? 'grabbing' : 'grabbing') : 'default' }}
+        >
+            <div style={{ transform: `translate(${dashView.x}px, ${dashView.y}px) scale(${dashView.scale})`, transformOrigin: '0 0', width: '100%', height: '100%', transition: dragState.isDragging ? 'none' : 'transform 0.1s ease-out' }} className="relative">
+                <div className="absolute top-[-5000px] left-[-5000px] w-[10000px] h-[10000px] pointer-events-none opacity-5" style={{ backgroundImage: `radial-gradient(#ffffff 1px, transparent 1px)`, backgroundSize: '24px 24px' }} />
+                
+                {/* SVG Connections Layer */}
+                {/* 1. Project -> Teams */}
+                {dashNodes.filter(n => n.type === 'team').map(teamNode => {
+                    const projNode = dashNodes.find(n => n.type === 'project');
+                    return <DashboardConnection key={`conn_p_${teamNode.id}`} from={projNode} to={teamNode} />;
+                })}
+                {/* 2. Team -> TeamBoard */}
+                {dashNodes.filter(n => n.type === 'teamBoard').map(boardNode => {
+                    const teamNode = dashNodes.find(n => n.type === 'team' && n.title === boardNode.team);
+                    return <DashboardConnection key={`conn_t_${boardNode.id}`} from={teamNode} to={boardNode} />;
+                })}
+
+                {/* Nodes Layer */}
+                {dashNodes.map(node => {
+                    if(node.type === 'project') return <ProjectNode key={node.id} node={node} onMouseDown={handleMouseDown} />;
+                    if(node.type === 'team') return <TeamNode key={node.id} node={node} onMouseDown={handleMouseDown} />;
+                    if(node.type === 'teamBoard') return <TeamBoardNode key={node.id} node={node} onMouseDown={handleMouseDown} columns={elements.filter(e => e.type === 'column')} tasks={elements.filter(e => e.type === 'note')} onTaskClick={setSelectedTask} />;
+                    return null;
+                })}
+            </div>
+            
+            {/* Controls */}
+            <div className="absolute bottom-8 right-8 shadow-2xl rounded-full px-4 py-2 z-50 flex items-center gap-4 border bg-[#18181B] border-[#27272A]">
+                <button onClick={() => setDashView(prev => ({...prev, scale: prev.scale - 0.2}))} className="text-gray-400 hover:text-white"><Minus size={18}/></button>
+                <span className="text-xs font-mono w-8 text-center font-bold text-gray-300">{Math.round(dashView.scale * 100)}%</span>
+                <button onClick={() => setDashView(prev => ({...prev, scale: prev.scale + 0.2}))} className="text-gray-400 hover:text-white"><Plus size={18}/></button>
+            </div>
+        </div>
+      ) : (
+        // --- PROJECTS CANVAS ---
+        <div 
+            ref={canvasRef}
+            className={`w-full h-full overflow-hidden ${activeNav !== 'projects' ? 'hidden' : ''}`}
+            onMouseDown={viewMode === 'board' ? handleMouseDown : undefined} 
+            onMouseMove={viewMode === 'board' ? handleMouseMove : undefined} 
+            onMouseUp={viewMode === 'board' ? handleMouseUp : undefined}
+            onMouseLeave={viewMode === 'board' ? handleMouseUp : undefined}
+            onWheel={viewMode === 'board' ? handleWheel : undefined}
+            style={{ cursor: viewMode === 'board' && dragState.isDragging ? (dragState.type === 'pan' ? 'grabbing' : 'grabbing') : 'default' }}
+        >
+            {/* ... Conteúdo de Projetos mantido igual ao anterior ... */}
+            {viewMode === 'board' ? (
+                <div style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, transformOrigin: '0 0', width: '100%', height: '100%', transition: dragState.isDragging ? 'none' : 'transform 0.1s ease-out' }} className="relative">
+                    <div className="absolute top-[-5000px] left-[-5000px] w-[10000px] h-[10000px] pointer-events-none opacity-5" style={{ backgroundImage: `radial-gradient(#ffffff 1px, transparent 1px)`, backgroundSize: '32px 32px' }} />
+                    {dragState.ghost && <div className="absolute dashed-placeholder border-2 border-gray-500 border-dashed rounded-2xl z-0" style={{ left: dragState.ghost.x, top: dragState.ghost.y, width: dragState.ghost.width, height: dragState.ghost.height }} />}
+                    
+                    {elements.map(el => {
+                        if (el.type === 'column') {
+                            const taskCount = elements.filter(t => t.type === 'note' && (selectedTeam === 'Todos' || t.tags.includes(selectedTeam)) && t.x > el.x && t.x < el.x + el.width).length;
+                            return <ColumnItem key={el.id} element={el} taskCount={taskCount} onAddClick={handleAddTask} onMouseDownHeader={handleMouseDown} isDragging={dragState.itemId === el.id} />;
+                        }
+                        if (el.type === 'note') {
+                            if (selectedTeam !== 'Todos' && !el.tags.includes(selectedTeam)) return null;
+                            const isChildOfDragging = dragState.type === 'column' && dragState.childSnapshot.some(c => c.id === el.id);
+                            return <TaskItem key={el.id} element={el} onClick={setSelectedTask} onMouseDown={handleMouseDown} isChildOfDragging={isChildOfDragging} />;
+                        }
+                        return null;
+                    })}
+                    
+                     {/* ADD NEW COLUMN BUTTON */}
+                    <button
+                        onClick={addNewColumn}
+                        style={{ transform: `translate(${getLastColumnRightX()}px, 150px)` }}
+                        className="absolute w-16 h-16 rounded-full bg-[#18181B] border border-[#333] shadow-xl flex items-center justify-center text-gray-500 hover:text-white hover:border-blue-500 hover:bg-[#202023] transition-all group z-0"
+                        title="Adicionar novo quadro"
+                    >
+                        <Plus size={32} className="group-hover:scale-110 transition-transform"/>
+                    </button>
+                </div>
+            ) : (
+                <div className="w-full h-full relative">
+                    {viewMode === 'list' && <ListView elements={elements} onTaskClick={setSelectedTask} filterTeam={selectedTeam} />}
+                    {viewMode === 'timeline' && <TimelineView elements={elements} onTaskClick={setSelectedTask} filterTeam={selectedTeam} />}
+                    {viewMode === 'calendar' && <CalendarView elements={elements} onTaskClick={setSelectedTask} filterTeam={selectedTeam} />}
+                </div>
+            )}
+            
+            {viewMode === 'board' && (
+                <div className="absolute bottom-8 right-8 shadow-2xl rounded-full px-4 py-2 z-50 flex items-center gap-4 border bg-[#18181B] border-[#27272A]">
+                    <button onClick={() => setView(prev => ({...prev, scale: prev.scale - 0.2}))} className="text-gray-400 hover:text-white"><Minus size={18}/></button>
+                    <span className="text-xs font-mono w-8 text-center font-bold text-gray-300">{Math.round(view.scale * 100)}%</span>
+                    <button onClick={() => setView(prev => ({...prev, scale: prev.scale + 0.2}))} className="text-gray-400 hover:text-white"><Plus size={18}/></button>
+                </div>
+            )}
+
+            {/* --- TEAM FILTER BAR --- */}
+            {activeNav === 'projects' && (
+                <TeamFilterBar selectedTeam={selectedTeam} setSelectedTeam={setSelectedTeam} teams={TEAMS} />
+            )}
+        </div>
+      )}
+
+      {/* --- Members Popup (New) --- */}
+      {showProfile && (
+        <div ref={profileRef}>
+            <MembersPopup onClose={() => setShowProfile(false)} />
+        </div>
+      )}
+
+      {/* --- Modal Task --- */}
+      {selectedTask && (
+        <div className="absolute right-6 top-20 bottom-6 w-[420px] bg-[#18181B] rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.6)] border border-[#27272A] flex flex-col z-[60] slide-in-panel overflow-hidden">
+            <div className="px-8 py-6 border-b border-[#27272A] flex justify-between items-start">
+                <div className="flex items-center gap-3"><span className="bg-blue-500/10 text-blue-400 text-[10px] font-bold px-2 py-1 rounded-md uppercase border border-blue-500/20">Task</span><span className="text-gray-500 text-xs font-mono">ID-{selectedTask.id.substr(0,4)}</span></div>
+                <button onClick={() => setSelectedTask(null)} className="text-gray-500 hover:text-white"><X size={20}/></button>
+            </div>
+            <div className="flex-1 overflow-y-auto custom-scrollbar px-8 py-6 flex flex-col gap-8">
+                 <textarea className="w-full bg-transparent text-3xl font-bold text-white outline-none resize-none h-auto" value={selectedTask.content} onChange={(e) => updateTask(selectedTask.id, { content: e.target.value })} rows={2} placeholder="Título da tarefa"/>
+                 {/* ... Tags, Checklist, Comments (Omitted for brevity) ... */}
+                 <div><label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Tags</label><div className="flex flex-wrap gap-2">{selectedTask.tags && selectedTask.tags.map((tag, i) => (<span key={i} className="bg-[#2A2A2E] text-gray-300 px-3 py-1 rounded-lg text-xs font-medium border border-[#333] flex items-center gap-2">{tag} <button onClick={() => { const newTags = selectedTask.tags.filter((_, idx) => idx !== i); updateTask(selectedTask.id, { tags: newTags }); }}><X size={10}/></button></span>))}<button onClick={() => { const t = prompt("Nova tag:"); if(t) updateTask(selectedTask.id, { tags: [...(selectedTask.tags || []), t] }); }} className="text-blue-400 text-xs font-medium px-2 py-1 hover:bg-blue-500/10 rounded transition-colors">+ Adicionar</button></div></div>
+                 <div><label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block flex items-center gap-2"><CheckSquare size={14}/> Checklist</label><div className="flex flex-col gap-2">{selectedTask.checklist && selectedTask.checklist.map((item, i) => (<div key={i} className="flex items-center gap-3 group"><button onClick={() => { const newCheck = [...selectedTask.checklist]; newCheck[i].done = !newCheck[i].done; updateTask(selectedTask.id, { checklist: newCheck }); }} className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${item.done ? 'bg-blue-600 border-blue-600' : 'border-gray-600 hover:border-gray-400'}`}>{item.done && <Check size={12} className="text-white"/>}</button><input className={`bg-transparent outline-none text-sm w-full ${item.done ? 'text-gray-500 line-through' : 'text-gray-300'}`} value={item.text} onChange={(e) => { const newCheck = [...selectedTask.checklist]; newCheck[i].text = e.target.value; updateTask(selectedTask.id, { checklist: newCheck }); }} /><button onClick={() => { const newCheck = selectedTask.checklist.filter((_, idx) => idx !== i); updateTask(selectedTask.id, { checklist: newCheck }); }} className="opacity-0 group-hover:opacity-100 text-red-500"><X size={14}/></button></div>))}<button onClick={() => updateTask(selectedTask.id, { checklist: [...(selectedTask.checklist || []), {text: '', done: false}] })} className="text-gray-500 hover:text-white text-sm flex items-center gap-2 mt-1 transition-colors"><Plus size={16}/> Adicionar item</button></div></div>
+                 <div><label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block flex items-center gap-2"><MessageSquare size={14}/> Comentários</label><div className="flex flex-col gap-3 mb-3 max-h-40 overflow-y-auto custom-scrollbar">{selectedTask.comments && selectedTask.comments.length > 0 ? (selectedTask.comments.map((comment) => (<div key={comment.id} className="bg-[#202023] p-3 rounded-xl border border-[#333]"><div className="flex justify-between items-center mb-1"><span className="text-xs font-bold text-gray-400">Usuário</span><span className="text-[10px] text-gray-600">{comment.date}</span></div><p className="text-sm text-gray-300">{comment.text}</p></div>))) : (<p className="text-sm text-gray-600 italic">Nenhum comentário ainda.</p>)}</div><div className="flex gap-2"><input className="bg-[#202023] border border-[#333] rounded-xl p-3 text-sm text-gray-300 w-full focus:border-blue-500 outline-none transition-colors" placeholder="Escreva um comentário..." value={newComment} onChange={(e) => setNewComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addComment()} /><button onClick={addComment} className="bg-blue-600 hover:bg-blue-500 text-white p-3 rounded-xl transition-colors"><Send size={16} /></button></div></div>
+            </div>
+            <div className="p-6 border-t border-[#27272A] mt-auto"><button onClick={() => { setElements(prev => prev.filter(e => e.id !== selectedTask.id)); setSelectedTask(null); }} className="w-full flex items-center justify-center gap-2 text-red-500/80 hover:text-red-400 hover:bg-red-500/10 py-3 rounded-xl transition-all text-sm font-medium"><Trash2 size={16}/> Excluir Tarefa</button></div>
+        </div>
+      )}
+
+      {/* --- Modal Novo Projeto --- */}
+      {showNewProjectModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[70] flex items-center justify-center animate-in fade-in duration-200">
+            <div className="bg-[#1F1F22] border border-[#333] p-6 rounded-2xl shadow-2xl w-96 scale-100 animate-in zoom-in-95 duration-200">
+                <h3 className="text-xl font-bold text-white mb-4">Criar Novo Projeto</h3>
+                <input autoFocus className="w-full bg-[#2A2A2E] border border-[#333] rounded-xl p-3 text-white outline-none focus:border-blue-500 transition-colors mb-4" placeholder="Nome do projeto..." value={newProjectName} onChange={(e) => setNewProjectName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreateProject()} />
+                <div className="flex justify-end gap-2"><button onClick={() => setShowNewProjectModal(false)} className="px-4 py-2 rounded-xl text-gray-400 hover:bg-[#2A2A2E] transition-colors">Cancelar</button><button onClick={handleCreateProject} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors">Criar Projeto</button></div>
+            </div>
+        </div>
+      )}
+    </div>
+  );
+}
